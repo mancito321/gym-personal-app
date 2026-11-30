@@ -505,11 +505,12 @@ export const dummyExercises: Omit<ExerciseDocument, "_id">[] = [
     type: "subplan",
     name: "full-body-flexibility-routine",
     description:
-      "A 20-30 minute flexibility routine emphasizing hips, hamstrings, shoulders, chest, ankles, and climbing-related forearm mobility.",
+      "A 20-30 minute flexibility routine emphasizing hips, hamstrings, adductors, shoulders, chest, ankles, and climbing-related forearm mobility.",
     exercises: [
       "couch-stretch",
       "seated-hamstring-fold",
       "frog-stretch",
+      "butterfly-stretch",
       "deep-squat-hold",
       "doorway-chest-stretch",
       "childs-pose-lat-stretch",
@@ -519,7 +520,7 @@ export const dummyExercises: Omit<ExerciseDocument, "_id">[] = [
       "wrist-extensor-stretch",
     ],
     comments:
-      "Perform one or two rounds. Hold static stretches for approximately 30-60 seconds per side. Use slow breathing and mild-to-moderate stretch intensity. Do not bounce or force range of motion. Progress by improving control and duration before attempting deeper positions.",
+      "Perform one or two rounds depending on available time. Hold most static stretches for approximately 30-60 seconds per side. Use slow breathing and mild-to-moderate stretch intensity. Do not bounce or force painful positions. Prioritize gradual improvements in comfortable range of motion, control, and consistency. Long-term objectives: comfortable deep squat, palms-to-floor hamstring mobility, controlled overhead shoulder mobility, improved hip adductor flexibility, and pancake and front-split progressions once adequate baseline mobility has been developed.",
   },
   {
     type: "subplan",
