@@ -14,9 +14,15 @@ function plans() {
 
 export async function findAllPlans(): Promise<TrainingPlanRecord[]> {
   const collection = await plans();
-  const docs = await collection.find({}).toArray();
+  const docs = await collection
+    .find({}, { projection: { slug: 1, title: 1, summary: 1 } })
+    .toArray();
   return docs.map((doc) =>
-    trainingPlanDocumentSchema.parse(doc),
+    trainingPlanDocumentSchema.parse({
+      ...doc,
+      days: {},
+      tips: {},
+    }),
   ) as TrainingPlanRecord[];
 }
 

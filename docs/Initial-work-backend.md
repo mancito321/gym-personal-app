@@ -12,7 +12,7 @@ Aligns with product intent in [`SPEC.md`](../SPEC.md): read-only app, no users, 
 - Auth / users
 - Exercise images / web image search
 - Frontend node navigation (see frontend docs)
-- Changes to the existing rate limiter beyond what already exists
+- Shared rate limiting across serverless instances (in-memory only — known limitation)
 
 ## Constraints
 
@@ -78,7 +78,55 @@ Error:
 
 Optional debug field when serving fixtures: `meta.source: "database" | "dummy"`.
 
-Existing `GET /api/getinfo` remains unchanged.
+Existing `GET /api/getinfo` remains `no-store` / force-dynamic.
+
+### Mongo client (`src/lib/db/client.ts`)
+
+| Option | Value |
+|--------|-------|
+| `serverSelectionTimeoutMS` | 5000 |
+| `connectTimeoutMS` | 5000 |
+| `socketTimeoutMS` | 10000 |
+| `maxPoolSize` | 5 |
+| `maxIdleTimeMS` | 60000 |
+
+If `client.connect()` rejects, clear the cached promise so the next request retries. Services do **not** ping on every request — they rely on query timeouts. `validateMongoConnection()` is for the seed script only.
+
+### Caching and revalidation
+
+- Repository reads are wrapped in `unstable_cache` with `revalidate: 3600` and tags (`routines`, `exercise:<name>`).
+- The cached function **throws** on empty collection / miss / DB error so dummy fixtures are **never** cached.
+- Callers catch and return fixtures with `meta.source: "dummy"`.
+- `findAllPlans` projects `{ slug, title, summary }` only.
+
+### HTTP Cache-Control
+
+| Source | Header |
+|--------|--------|
+| `database` | `public, s-maxage=3600, stale-while-revalidate=86400` |
+| `dummy` | `no-store` |
+| `/api/getinfo` | `no-store` |
+
+### Rate limiter
+
+Hand-rolled, in-memory, **per serverless instance** (not shared across Vercel instances — known limitation).
+
+- Key: first `x-forwarded-for` hop → `x-real-ip` → `"unknown"`
+- Bounded map (max 5000 keys) with expired sweep
+- Headers: `RateLimit-Limit`, `RateLimit-Remaining`, `Retry-After` (on 429)
+- 429 body uses envelope: `{ ok: false, error: { code: "RATE_LIMITED", message: "..." } }`
+- Matcher: `/api/:path*` via `src/proxy.ts`
+
+### Security headers (`next.config.ts`)
+
+- `poweredByHeader: false`
+- CSP (self + `'unsafe-inline'` styles/scripts for Emotion/Next)
+- `X-Content-Type-Options: nosniff`
+- `Referrer-Policy: strict-origin-when-cross-origin`
+- `X-Frame-Options: DENY`
+- `Permissions-Policy: camera=(), microphone=(), geolocation=()`
+
+Path params (`id`, `name`) max length **100**.
 
 ---
 
@@ -207,6 +255,9 @@ Exercise or subplan by `name`.
 | `MONGODB_URI` | yes (for live DB) | Connection string |
 | `MONGODB_DB` | yes (for live DB) | Database name |
 | `SEED_FORCE` | no | When `true`, seed may overwrite existing docs |
+| `RATE_LIMIT_MAX_REQUESTS` | no | Default 200 |
+| `RATE_LIMIT_WINDOW_MS` | no | Default 60000 |
+| `NEXT_PUBLIC_APP_URL` | no | Absolute URL for server fetches |
 
 Document in `.env.example`. Never commit secrets.
 

@@ -98,4 +98,5 @@ export function toRoutineDetail(doc: {
 export const routineIdParamSchema = z
   .string()
   .min(1)
+  .max(100)
   .regex(/^[a-zA-Z0-9_-]+$/, "id must be an ObjectId hex or slug");

@@ -39,13 +39,14 @@ export const messages = {
     backToPlan: "Back to plan",
   },
   exercise: {
-    openInNewTab: "Open in another tab",
+    openInNewTab: "Search on Google",
     description: "Description",
     howTo: "How to",
     comments: "Comments",
     childExercises: "Exercises in this subplan",
     loading: "Loading…",
     error: "Could not load exercise details.",
+    retry: "Try again",
   },
   footer: {
     copyright: "Masters — personal training plans",
@@ -54,9 +55,17 @@ export const messages = {
     notFound: "Not found",
     loadFailed: "Something went wrong while loading.",
     retry: "Try again",
+    timeout: "The request timed out. The server may be waking up.",
+    network: "Network error. Check your connection and try again.",
+    rateLimited: "Too many requests. Please wait a moment and try again.",
   },
   loading: {
     default: "Loading…",
+    slow: "Waking up the server — first load can take a few seconds…",
+    timeout: "This is taking longer than usual.",
+  },
+  data: {
+    dummyNotice: "Live data unavailable — showing sample plans.",
   },
 } as const;
 

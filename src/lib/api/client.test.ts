@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { ApiClientError, parseApiEnvelope } from "./client";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ApiClientError, fetchJson, parseApiEnvelope } from "./client";
 
 describe("parseApiEnvelope", () => {
   it("returns data from a success envelope", () => {
@@ -35,7 +35,28 @@ describe("parseApiEnvelope", () => {
     }
   });
 
-  it("handles non-envelope 429 rate limit responses", () => {
+  it("handles envelope 429 rate limit responses", () => {
+    expect(() =>
+      parseApiEnvelope(429, {
+        ok: false,
+        error: { code: "RATE_LIMITED", message: "Rate limit exceeded" },
+      }),
+    ).toThrow(ApiClientError);
+
+    try {
+      parseApiEnvelope(429, {
+        ok: false,
+        error: { code: "RATE_LIMITED", message: "Rate limit exceeded" },
+      });
+    } catch (error) {
+      const clientError = error as ApiClientError;
+      expect(clientError.status).toBe(429);
+      expect(clientError.code).toBe("RATE_LIMITED");
+      expect(clientError.message).toBe("Rate limit exceeded");
+    }
+  });
+
+  it("handles legacy non-envelope 429 responses", () => {
     expect(() =>
       parseApiEnvelope(429, { error: "Rate limit exceeded" }),
     ).toThrow(ApiClientError);
@@ -54,5 +75,46 @@ describe("parseApiEnvelope", () => {
     expect(() => parseApiEnvelope(200, { hello: "world" })).toThrow(
       ApiClientError,
     );
+  });
+});
+
+describe("fetchJson", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it("maps abort to TIMEOUT", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((_url: string, init?: RequestInit) => {
+        return new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => {
+            const error = new Error("Aborted");
+            error.name = "AbortError";
+            reject(error);
+          });
+        });
+      }),
+    );
+
+    await expect(fetchJson("/api/routines", { timeoutMs: 10 })).rejects.toMatchObject(
+      {
+        code: "TIMEOUT",
+        status: 0,
+      },
+    );
+  });
+
+  it("maps network failures to NETWORK", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.reject(new TypeError("Failed to fetch"))),
+    );
+
+    await expect(fetchJson("/api/routines")).rejects.toMatchObject({
+      code: "NETWORK",
+      status: 0,
+    });
   });
 });

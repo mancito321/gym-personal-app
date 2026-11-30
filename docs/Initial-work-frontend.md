@@ -54,19 +54,34 @@ client islands → theme / drawer / prefetch hooks
 | Exercise / subplan panel | `GET /api/exercises/[name]` |
 | Hover preload | Prefetch same exercise URL on hover |
 
-Envelope: `{ ok: true, data }` / `{ ok: false, error: { code, message } }`. Optional `meta.source`. Rate-limit `429` may be `{ error: "Rate limit exceeded" }` (non-envelope).
+Envelope: `{ ok: true, data }` / `{ ok: false, error: { code, message } }`. Optional `meta.source`. Rate-limit `429` uses the same envelope (`RATE_LIMITED`).
 
 Shared types: `RoutineListItem`, `RoutineDetail`, `DaySlot`, `Tips`, `Weekday`, `ExerciseResponse`, `WEEKDAYS` from `src/lib/schemas/*` and `src/lib/db/collections.ts`.
+
+## Loading, slow, and timeout UX
+
+| Stage | Threshold | UI |
+|-------|-----------|-----|
+| loading | 0s | Skeleton / spinner |
+| slow | 3s | “Waking up the server…” |
+| timeout | 15s | Message + Retry (`router.refresh()`) |
+
+- Route `loading.tsx` files use `PendingState` + skeletons
+- Client `fetchJson` aborts after **12s** → `ApiClientError(0, "TIMEOUT")`
+- Network failures → `ApiClientError(0, "NETWORK")`
+- Exercise drawer: skeleton, slow hint, code-specific errors, Retry (evicts cache)
+- Dummy data: `DataSourceNotice` alert when `meta.source === "dummy"`
+- Top `LinearProgress` during navigations; `useLinkStatus` on cards / day chips
 
 ## Routing
 
 | Route | Content |
 |-------|---------|
-| `/` | Banner (constants) + centered plans gallery |
-| `/plans` | Gallery only (no banner) |
+| `/` | Typographic hero + plans gallery |
+| `/plans` | Gallery only |
 | `/about` | Constants copy + GitHub link |
-| `/plan/[id]` | Plan tips/notes + day carousel linking to day routes |
-| `/plan/[id]/[day]` | Day exercises/subplan; click opens Drawer with detail + Google search link |
+| `/plan/[id]` | Summary lead + tip accordions + day chips |
+| `/plan/[id]/[day]` | Breadcrumbs + numbered exercises; subplan as chip only; drawer |
 
 Shell: top nav (Masters left; Plans / About right), small side margins, footer. Invalid `[day]` (not in `WEEKDAYS`) → not-found.
 
@@ -74,12 +89,13 @@ Shell: top nav (Masters left; Plans / About right), small side margins, footer. 
 
 ### Layout
 
-- `AppShell`, `Nav`, `Footer`
+- `AppShell`, `Nav`, `Footer`, `NavigationProgress`
 
 ### UI primitives
 
 - Cards, Texts, Lists, Gallery, Carousel
-- Error boundaries, Loading boundaries
+- `PendingState`, `DataSourceNotice`
+- App Router `error.tsx` / `global-error.tsx` (no redundant class ErrorBoundary)
 
 ### Plans feature
 
@@ -87,14 +103,26 @@ Shell: top nav (Masters left; Plans / About right), small side margins, footer. 
 
 ### Theme
 
-- MUI ThemeProvider + `ColorModeProvider` (persist to `localStorage`)
+- MUI `colorSchemes` (light/dark) + `cssVariables` + `InitColorSchemeScript` (no flash)
+- Toggle via `useColorScheme()`; storage key `masters-color-mode`
+
+## Visual guidelines
+
+- One green accent; neutral surfaces; no unused secondary brown
+- Typographic home hero (not a solid color banner)
+- Tips as compact accordions; days as chips
+- Breadcrumbs on day pages; numbered exercise list
+- Prefer outlined cards with subtle hover border
 
 ## Testing
 
 Small Vitest unit tests (no live Mongo):
 
-- API envelope parser (ok / error / 429)
+- API envelope parser (ok / error / 429 envelope / timeout / network)
+- Rate limiter key / window / map cap
+- Service dummy fallback
 - Day param validation helper
+- `useElapsedStage` transitions
 
 ## Implementation checklist
 
@@ -106,4 +134,6 @@ Small Vitest unit tests (no live Mongo):
 6. UI primitives + plan feature components
 7. Routes: `/`, `/plans`, `/about`, `/plan/[id]`, `/plan/[id]/[day]`
 8. Hover prefetch + light/dark toggle
-9. Focused Vitest coverage
+9. Loading / slow / timeout UX + dummy notice
+10. Focused Vitest coverage
+

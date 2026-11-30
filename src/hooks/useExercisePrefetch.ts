@@ -26,7 +26,7 @@ export function useExercisePrefetch() {
       })
       .catch((error: unknown) => {
         cache.set(name, { error });
-        throw error;
+        return undefined as unknown as ExerciseResponse;
       });
 
     cache.set(name, { promise });
@@ -36,12 +36,23 @@ export function useExercisePrefetch() {
     const cache = cacheRef.current;
     const existing = cache.get(name);
     if (existing?.data) return existing.data;
-    if (existing?.promise) return existing.promise;
+    if (existing?.promise && !existing.error) {
+      try {
+        return await existing.promise;
+      } catch {
+        // fall through to refetch
+      }
+    }
 
-    const promise = getExercise(name).then((result) => {
-      cache.set(name, { data: result.data });
-      return result.data;
-    });
+    const promise = getExercise(name)
+      .then((result) => {
+        cache.set(name, { data: result.data });
+        return result.data;
+      })
+      .catch((error: unknown) => {
+        cache.delete(name);
+        throw error;
+      });
     cache.set(name, { promise });
     return promise;
   }, []);
@@ -50,5 +61,9 @@ export function useExercisePrefetch() {
     return cacheRef.current.get(name)?.data;
   }, []);
 
-  return { prefetch, load, getCached };
+  const evict = useCallback((name: string) => {
+    cacheRef.current.delete(name);
+  }, []);
+
+  return { prefetch, load, getCached, evict };
 }

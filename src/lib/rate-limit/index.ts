@@ -1,8 +1,20 @@
-import { getCacheItem, setCacheItem, deleteCacheItem } from "./cache-store";
-import { NextRequest } from "next/server";
+import {
+  getCacheItem,
+  setCacheItem,
+  deleteCacheItem,
+  sweepExpired,
+} from "./cache-store";
+import type { NextRequest } from "next/server";
 
 const DEFAULT_MAX_REQUESTS = 200;
 const DEFAULT_WINDOW_MS = 60_000;
+
+export type RateLimitResult = {
+  allowed: boolean;
+  limit: number;
+  remaining: number;
+  retryAfterSeconds: number;
+};
 
 function readPositiveInt(value: string | undefined, fallback: number): number {
   if (!value) return fallback;
@@ -10,7 +22,7 @@ function readPositiveInt(value: string | undefined, fallback: number): number {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
 }
 
-function getRateLimitConfig() {
+export function getRateLimitConfig() {
   return {
     maxRequests: readPositiveInt(
       process.env.RATE_LIMIT_MAX_REQUESTS,
@@ -23,28 +35,67 @@ function getRateLimitConfig() {
   };
 }
 
-function incrementCacheItem(key: string) {
-  const item = getCacheItem(key);
-  if (item) {
-    item.count++;
-  } else {
-    setCacheItem(key, { timestamp: Date.now(), count: 1 });
+/** First XFF hop (Vercel), then x-real-ip, then unknown. */
+export function clientKey(request: NextRequest): string {
+  const forwarded = request.headers.get("x-forwarded-for");
+  if (forwarded) {
+    const first = forwarded.split(",")[0]?.trim();
+    if (first) return first;
   }
+  const realIp = request.headers.get("x-real-ip")?.trim();
+  if (realIp) return realIp;
+  return "unknown";
 }
 
-export function rateLimit(request: NextRequest) {
-  const key = request.headers.get("x-forwarded-for") || "";
+export function rateLimit(request: NextRequest): RateLimitResult {
+  const key = clientKey(request);
   const { maxRequests, windowMs } = getRateLimitConfig();
-  const item = getCacheItem(key);
-  console.log("item in rate limit", key, item);
   const currentTime = Date.now();
+
+  sweepExpired(windowMs, currentTime);
+
+  const item = getCacheItem(key);
   if (item) {
     if (item.timestamp + windowMs > currentTime && item.count >= maxRequests) {
-      return false;
-    } else if (item.timestamp + windowMs <= currentTime) {
+      const retryAfterSeconds = Math.max(
+        1,
+        Math.ceil((item.timestamp + windowMs - currentTime) / 1000),
+      );
+      return {
+        allowed: false,
+        limit: maxRequests,
+        remaining: 0,
+        retryAfterSeconds,
+      };
+    }
+    if (item.timestamp + windowMs <= currentTime) {
       deleteCacheItem(key);
     }
   }
-  incrementCacheItem(key);
-  return true;
+
+  const existing = getCacheItem(key);
+  if (existing) {
+    existing.count++;
+  } else {
+    setCacheItem(key, { timestamp: currentTime, count: 1 });
+  }
+
+  const count = getCacheItem(key)?.count ?? 1;
+  return {
+    allowed: true,
+    limit: maxRequests,
+    remaining: Math.max(0, maxRequests - count),
+    retryAfterSeconds: 0,
+  };
+}
+
+export function rateLimitHeaders(result: RateLimitResult): HeadersInit {
+  const headers: Record<string, string> = {
+    "RateLimit-Limit": String(result.limit),
+    "RateLimit-Remaining": String(result.remaining),
+  };
+  if (!result.allowed) {
+    headers["Retry-After"] = String(result.retryAfterSeconds);
+  }
+  return headers;
 }

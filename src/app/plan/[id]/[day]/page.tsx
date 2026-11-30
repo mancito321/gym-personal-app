@@ -1,15 +1,13 @@
 import Stack from "@mui/material/Stack";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AppText } from "@/components/ui/AppText";
 import { DayCarousel } from "@/components/plans/DayCarousel";
 import { DayExerciseList } from "@/components/plans/DayExerciseList";
-import { messages } from "@/constants/messages";
+import { PlanBreadcrumbs } from "@/components/plans/PlanBreadcrumbs";
+import { DataSourceNotice } from "@/components/ui/DataSourceNotice";
 import { getRoutine } from "@/lib/api/routines";
 import { ApiClientError } from "@/lib/api/client";
 import { formatWeekdayLabel, parseWeekdayParam } from "@/lib/plans/weekday";
-
-export const dynamic = "force-dynamic";
 
 type DayPageProps = {
   params: Promise<{ id: string; day: string }>;
@@ -36,8 +34,11 @@ export default async function DayPage({ params }: DayPageProps) {
   if (!weekday) notFound();
 
   let plan;
+  let source: "database" | "dummy" | undefined;
   try {
-    ({ data: plan } = await getRoutine(id));
+    const result = await getRoutine(id);
+    plan = result.data;
+    source = result.meta?.source;
   } catch (error) {
     if (error instanceof ApiClientError && error.status === 404) {
       notFound();
@@ -50,13 +51,15 @@ export default async function DayPage({ params }: DayPageProps) {
 
   return (
     <Stack spacing={3}>
-      <Link href={`/plan/${plan.slug}`}>{messages.day.backToPlan}</Link>
+      <DataSourceNotice source={source} />
+      <PlanBreadcrumbs
+        planSlug={plan.slug}
+        planTitle={plan.title}
+        dayLabel={formatWeekdayLabel(weekday)}
+      />
 
       <AppText variant="h4" component="h1">
         {formatWeekdayLabel(weekday)}
-      </AppText>
-      <AppText variant="subtitle1" color="text.secondary">
-        {plan.title}
       </AppText>
 
       <DayCarousel
