@@ -22,8 +22,18 @@ function getDbName(): string {
 
 export function getMongoClientPromise(): Promise<MongoClient> {
   if (!globalForMongo.mongoClientPromise) {
-    const client = new MongoClient(getUri());
-    globalForMongo.mongoClientPromise = client.connect();
+    const client = new MongoClient(getUri(), {
+      serverSelectionTimeoutMS: 5_000,
+      connectTimeoutMS: 5_000,
+      socketTimeoutMS: 10_000,
+      maxPoolSize: 5,
+      maxIdleTimeMS: 60_000,
+    });
+    const promise = client.connect().catch((error: unknown) => {
+      globalForMongo.mongoClientPromise = undefined;
+      throw error;
+    });
+    globalForMongo.mongoClientPromise = promise;
   }
   return globalForMongo.mongoClientPromise;
 }
@@ -33,6 +43,7 @@ export async function getDb(): Promise<Db> {
   return client.db(getDbName());
 }
 
+/** Seed-script ping only — services rely on query timeouts instead. */
 export async function validateMongoConnection(): Promise<boolean> {
   try {
     const client = await getMongoClientPromise();
@@ -49,7 +60,11 @@ export async function closeMongoConnection(): Promise<void> {
   if (!promise) {
     return;
   }
-  const client = await promise;
-  await client.close();
+  try {
+    const client = await promise;
+    await client.close();
+  } catch {
+    // Connection may already be rejected; still clear the cache.
+  }
   globalForMongo.mongoClientPromise = undefined;
 }

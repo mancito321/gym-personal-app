@@ -1,9 +1,8 @@
 import { NextResponse } from "next/server";
+import { cacheControlForSource } from "@/lib/api/cache-headers";
 import { errorResponse, okResponse } from "@/lib/schemas/api.schema";
 import { routineIdParamSchema } from "@/lib/schemas/routine.schema";
 import { getRoutineService } from "@/lib/services/routine.service";
-
-export const dynamic = "force-dynamic";
 
 type RouteContext = {
   params: Promise<{ id: string }>;
@@ -28,5 +27,9 @@ export async function GET(_request: Request, context: RouteContext) {
     );
   }
 
-  return NextResponse.json(okResponse(result.data, result.meta));
+  return NextResponse.json(okResponse(result.data, result.meta), {
+    headers: {
+      "Cache-Control": cacheControlForSource(result.meta.source),
+    },
+  });
 }

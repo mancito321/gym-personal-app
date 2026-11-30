@@ -1,5 +1,5 @@
-import { LoadingBoundary } from "@/components/ui/LoadingBoundary";
+import { GallerySkeleton, PendingState } from "@/components/ui/PendingState";
 
 export default function Loading() {
-  return <LoadingBoundary />;
+  return <PendingState skeleton={<GallerySkeleton />} />;
 }

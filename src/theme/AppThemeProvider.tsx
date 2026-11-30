@@ -6,7 +6,7 @@ import type { ReactNode } from "react";
 
 export function AppThemeProvider({ children }: { children: ReactNode }) {
   return (
-    <AppRouterCacheProvider>
+    <AppRouterCacheProvider options={{ enableCssLayer: true }}>
       <ColorModeProvider>{children}</ColorModeProvider>
     </AppRouterCacheProvider>
   );

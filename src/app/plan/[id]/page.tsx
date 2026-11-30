@@ -3,10 +3,9 @@ import { notFound } from "next/navigation";
 import { AppText } from "@/components/ui/AppText";
 import { PlanTips } from "@/components/plans/PlanTips";
 import { DayCarousel } from "@/components/plans/DayCarousel";
+import { DataSourceNotice } from "@/components/ui/DataSourceNotice";
 import { getRoutine } from "@/lib/api/routines";
 import { ApiClientError } from "@/lib/api/client";
-
-export const dynamic = "force-dynamic";
 
 type PlanPageProps = {
   params: Promise<{ id: string }>;
@@ -26,8 +25,11 @@ export default async function PlanPage({ params }: PlanPageProps) {
   const { id } = await params;
 
   let plan;
+  let source: "database" | "dummy" | undefined;
   try {
-    ({ data: plan } = await getRoutine(id));
+    const result = await getRoutine(id);
+    plan = result.data;
+    source = result.meta?.source;
   } catch (error) {
     if (error instanceof ApiClientError && error.status === 404) {
       notFound();
@@ -37,10 +39,16 @@ export default async function PlanPage({ params }: PlanPageProps) {
 
   return (
     <Stack spacing={3}>
+      <DataSourceNotice source={source} />
       <AppText variant="h4" component="h1">
         {plan.title}
       </AppText>
-      <PlanTips tips={plan.tips} summary={plan.summary} />
+      {plan.summary ? (
+        <AppText variant="body1" color="text.secondary">
+          {plan.summary}
+        </AppText>
+      ) : null}
+      <PlanTips tips={plan.tips} />
       <DayCarousel planSlug={plan.slug} days={plan.days} />
     </Stack>
   );

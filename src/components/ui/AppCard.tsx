@@ -1,8 +1,12 @@
 "use client";
+
 import MuiCard from "@mui/material/Card";
 import CardActionArea from "@mui/material/CardActionArea";
 import CardContent from "@mui/material/CardContent";
+import CircularProgress from "@mui/material/CircularProgress";
+import Box from "@mui/material/Box";
 import NextLink from "next/link";
+import { useLinkStatus } from "next/link";
 import type { ReactNode } from "react";
 
 type AppCardProps = {
@@ -12,8 +16,30 @@ type AppCardProps = {
   className?: string;
 };
 
+function CardPendingIndicator() {
+  const { pending } = useLinkStatus();
+  if (!pending) return null;
+  return (
+    <Box
+      sx={{
+        position: "absolute",
+        top: 8,
+        right: 8,
+        display: "flex",
+      }}
+    >
+      <CircularProgress size={16} />
+    </Box>
+  );
+}
+
 export function AppCard({ children, href, onClick, className }: AppCardProps) {
-  const content = <CardContent>{children}</CardContent>;
+  const content = (
+    <CardContent sx={{ position: "relative" }}>
+      {href ? <CardPendingIndicator /> : null}
+      {children}
+    </CardContent>
+  );
 
   if (href) {
     return (

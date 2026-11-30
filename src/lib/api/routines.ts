@@ -1,3 +1,4 @@
+import { cache } from "react";
 import type { RoutineDetail, RoutineListItem } from "@/lib/schemas/routine.schema";
 import type { ExerciseResponse } from "@/lib/schemas/exercise.schema";
 import { ApiClientError, fetchJson, type FetchJsonOptions } from "./client";
@@ -15,10 +16,6 @@ function withDefaults(options: FetchJsonOptions = {}): FetchJsonOptions {
   return {
     ...options,
     baseUrl: options.baseUrl ?? serverBaseUrl(),
-    init: {
-      cache: "no-store",
-      ...options.init,
-    },
   };
 }
 
@@ -31,13 +28,13 @@ export async function getRoutines(options?: FetchJsonOptions) {
     return listRoutinesService();
   }
 
-  return fetchJson<RoutineListItem[]>(
-    "/api/routines",
-    withDefaults(options),
-  );
+  return fetchJson<RoutineListItem[]>("/api/routines", withDefaults(options));
 }
 
-export async function getRoutine(idOrSlug: string, options?: FetchJsonOptions) {
+async function getRoutineUncached(
+  idOrSlug: string,
+  options?: FetchJsonOptions,
+) {
   if (typeof window === "undefined" && !options?.baseUrl) {
     const { getRoutineService } = await import(
       "@/lib/services/routine.service"
@@ -54,6 +51,9 @@ export async function getRoutine(idOrSlug: string, options?: FetchJsonOptions) {
     withDefaults(options),
   );
 }
+
+/** Dedupes generateMetadata + page in the same render. */
+export const getRoutine = cache(getRoutineUncached);
 
 export async function getExercise(name: string, options?: FetchJsonOptions) {
   if (typeof window === "undefined" && !options?.baseUrl) {

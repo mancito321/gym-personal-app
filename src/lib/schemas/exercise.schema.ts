@@ -51,4 +51,5 @@ export function toExerciseResponse(doc: ExerciseDocument): ExerciseResponse {
 export const exerciseNameParamSchema = z
   .string()
   .min(1)
+  .max(100)
   .regex(/^[a-zA-Z0-9_-]+$/, "name must be URL-safe");

@@ -1,35 +1,47 @@
-##Spec entry point
+## Spec entry point
 
 Backend implementation details: [`docs/Initial-work-backend.md`](docs/Initial-work-backend.md).
 
 Frontend implementation details: [`docs/Initial-work-frontend.md`](docs/Initial-work-frontend.md).
 
-General idea
+## General idea
 
-- small personal app for gym routines and exercises
+Small personal app for gym routines and exercises.
 
-Important Features:
+## Current state
 
-features List [
-    Full stack app,
-    Frontend get info from API,
-    Frontend have basic node navigation,
-    Node navigation is "Training"->  opens the the information page ->  and items in information page open to details,
-    Each detail is information from the api,
-    Information is not fetched at one,
-    I want to preload information on hover to make it feel faster,
-    Api will connect to a mongodb,
-    Mongodb collection is simple,
-    Mongo db collections hold the nodes for the trainings and details,
-    Mongo db collection will be embedded to serve the nodes navigation idea,
-    At some point implement web image search to fetch some images referencing exercersice ,
-    For now would be read only app,
-    No users,
-    No creating custom routines  initially
-]
+- Full-stack Next.js App Router app
+- Read-only public APIs backed by MongoDB (`training_plans`, `exercises`)
+- Frontend navigation: gallery → plan → day → exercise drawer
+- Hover prefetch for exercise details
+- Typed dummy fixtures when Mongo is unavailable
+- No users / no write APIs yet
+- Exercise images / web image search deferred
 
-First build: 
-- Lets add the API  and A basic frontend with a button in root
-- The api will have one endpoint GET /getinfo that returns current  server date (cannot be cashed). 
-- Pushing the button wil call 7 times the endpoint ( want to test my self and do rate limiter)
-- the endpoint is not cashed wo the system will receive the e7 calls and do the returns. I will implement the rate limiter manually to learn to do it
+## Non-functional requirements
+
+### Free-tier cold starts
+
+Deployed on Vercel + MongoDB Atlas free tier. Cold starts can take several seconds.
+
+- Mongo client timeouts: 5s connect / server selection, 10s socket
+- Rejected connections are not cached forever — next request retries
+- Read-only data is cached (`revalidate: 3600`); dummy fallback is never cached
+- UI must show loading, slow (3s), and timeout (15s) states with retry
+
+### Caching policy
+
+- Database-backed responses: cache 1 hour (ISR / `unstable_cache` + `Cache-Control`)
+- Dummy / getinfo: `no-store`
+- Pages are not `force-dynamic`
+
+### Dummy-data disclosure
+
+When serving fixtures, UI shows: "Live data unavailable — showing sample plans."
+
+### Security
+
+- Hand-rolled in-memory rate limiter on `/api/*` (per serverless instance — known limitation)
+- Security headers via `next.config.ts`
+- Path params max length 100
+- No IP logging

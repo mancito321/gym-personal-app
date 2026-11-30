@@ -1,41 +1,39 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Masters — personal gym app
 
-## Implementation Specs
+Read-only Next.js app for browsing training plans and exercises. Data lives in MongoDB; typed fixtures are served when the database is unavailable.
+
+## Specs
 
 - Product overview: [`SPEC.md`](./SPEC.md)
 - Backend: [`docs/Initial-work-backend.md`](./docs/Initial-work-backend.md)
+- Frontend: [`docs/Initial-work-frontend.md`](./docs/Initial-work-frontend.md)
 
-## Getting Started
-
-First, run the development server:
+## Setup
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
+pnpm install
+cp .env.example .env
+# fill MONGODB_URI and MONGODB_DB
+pnpm seed          # idempotent insert
 pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Scripts
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Script | Description |
+|--------|-------------|
+| `pnpm dev` | Next.js dev server |
+| `pnpm build` / `pnpm start` | Production build / serve |
+| `pnpm test` | Vitest |
+| `pnpm lint` | ESLint |
+| `pnpm seed` | Seed Mongo from fixtures (`SEED_FORCE=true` to overwrite) |
 
-## Learn More
+## Deploy (Vercel)
 
-To learn more about Next.js, take a look at the following resources:
+1. Set `MONGODB_URI`, `MONGODB_DB`, and optionally `NEXT_PUBLIC_APP_URL` / rate-limit env vars in the project settings.
+2. Deploy. First loads may be slow on free-tier Atlas/Vercel cold starts — the UI shows loading → slow → timeout states with retry.
+3. Run `pnpm seed` once against the production DB (locally with prod env, or a one-off script).
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Never commit `.env` secrets. `.env.example` is safe to commit.

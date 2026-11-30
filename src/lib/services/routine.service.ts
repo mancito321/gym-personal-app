@@ -1,3 +1,4 @@
+import { unstable_cache } from "next/cache";
 import type { ApiMeta } from "@/lib/schemas/api.schema";
 import {
   toRoutineDetail,
@@ -10,12 +11,13 @@ import {
   findAllPlans,
   findPlanByIdOrSlug,
 } from "@/lib/repositories/trainingPlan.repository";
-import { validateMongoConnection } from "@/lib/db/client";
 
 export type RoutinesResult<T> = {
   data: T;
   meta: ApiMeta;
 };
+
+const REVALIDATE_SECONDS = 3600;
 
 function dummyList(): RoutineListItem[] {
   return dummyPlans.map((plan) =>
@@ -31,27 +33,40 @@ function dummyDetail(idOrSlug: string): RoutineDetail | null {
   return toRoutineDetail({ ...plan, _id: plan.slug });
 }
 
+/** Cached DB read — throws on empty/failure so dummy is never cached. */
+const loadPlansFromDb = unstable_cache(
+  async (): Promise<RoutineListItem[]> => {
+    const plans = await findAllPlans();
+    if (plans.length === 0) {
+      throw new Error("empty training_plans collection");
+    }
+    return plans.map((plan) => toRoutineListItem(plan));
+  },
+  ["routines-list"],
+  { revalidate: REVALIDATE_SECONDS, tags: ["routines"] },
+);
+
+const loadPlanFromDb = (idOrSlug: string) =>
+  unstable_cache(
+    async (): Promise<RoutineDetail> => {
+      const plan = await findPlanByIdOrSlug(idOrSlug);
+      if (!plan) {
+        throw new Error(`plan not found: ${idOrSlug}`);
+      }
+      return toRoutineDetail(plan);
+    },
+    ["routine-detail", idOrSlug],
+    { revalidate: REVALIDATE_SECONDS, tags: ["routines", `routine:${idOrSlug}`] },
+  )();
+
 export async function listRoutinesService(): Promise<
   RoutinesResult<RoutineListItem[]>
 > {
-  const connected = await validateMongoConnection();
-  if (!connected) {
-    console.warn("[routines] using dummy fixtures: mongo unavailable");
-    return { data: dummyList(), meta: { source: "dummy" } };
-  }
-
   try {
-    const plans = await findAllPlans();
-    if (plans.length === 0) {
-      console.warn("[routines] using dummy fixtures: empty collection");
-      return { data: dummyList(), meta: { source: "dummy" } };
-    }
-    return {
-      data: plans.map((plan) => toRoutineListItem(plan)),
-      meta: { source: "database" },
-    };
+    const data = await loadPlansFromDb();
+    return { data, meta: { source: "database" } };
   } catch (error) {
-    console.error("[routines] list failed; using dummy fixtures", error);
+    console.warn("[routines] using dummy fixtures", error);
     return { data: dummyList(), meta: { source: "dummy" } };
   }
 }
@@ -59,25 +74,12 @@ export async function listRoutinesService(): Promise<
 export async function getRoutineService(
   idOrSlug: string,
 ): Promise<RoutinesResult<RoutineDetail> | null> {
-  const connected = await validateMongoConnection();
-  if (!connected) {
-    console.warn("[routines] detail using dummy fixtures: mongo unavailable");
+  try {
+    const data = await loadPlanFromDb(idOrSlug);
+    return { data, meta: { source: "database" } };
+  } catch (error) {
+    console.warn("[routines] detail fallback", error);
     const data = dummyDetail(idOrSlug);
     return data ? { data, meta: { source: "dummy" } } : null;
   }
-
-  try {
-    const plan = await findPlanByIdOrSlug(idOrSlug);
-    if (plan) {
-      return {
-        data: toRoutineDetail(plan),
-        meta: { source: "database" },
-      };
-    }
-  } catch (error) {
-    console.error("[routines] detail failed; trying dummy fixtures", error);
-  }
-
-  const data = dummyDetail(idOrSlug);
-  return data ? { data, meta: { source: "dummy" } } : null;
 }

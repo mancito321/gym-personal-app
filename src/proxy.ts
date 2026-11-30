@@ -1,22 +1,28 @@
-import { NextResponse } from 'next/server'
-import type { NextRequest } from 'next/server'
-import { rateLimit } from '@/lib/rate-limit'
- 
-// This function can be marked `async` if using `await` inside
+import { NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
+import { errorResponse } from "@/lib/schemas/api.schema";
+import { rateLimit, rateLimitHeaders } from "@/lib/rate-limit";
+
 export function proxy(request: NextRequest) {
-    if (request.nextUrl.pathname.startsWith('/api')) {
-        // This logic is only applied to /about
-        const isAllowed = rateLimit(request)
-        if (!isAllowed) {
-            return NextResponse.json({ error: 'Rate limit exceeded' }, { status: 429 })
-        }
-        return NextResponse.next()
-    }
+  const result = rateLimit(request);
+  if (!result.allowed) {
+    return NextResponse.json(
+      errorResponse("RATE_LIMITED", "Rate limit exceeded"),
+      {
+        status: 429,
+        headers: rateLimitHeaders(result),
+      },
+    );
+  }
+
+  const response = NextResponse.next();
+  const headers = rateLimitHeaders(result);
+  for (const [key, value] of Object.entries(headers)) {
+    response.headers.set(key, value);
+  }
+  return response;
 }
- 
-// Alternatively, you can use a default export:
-// export default function proxy(request: NextRequest) { ... }
- 
-// export const config = {
-//   matcher: '/api/:path*',
-// }
+
+export const config = {
+  matcher: "/api/:path*",
+};

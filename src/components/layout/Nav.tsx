@@ -9,14 +9,21 @@ import Typography from "@mui/material/Typography";
 import DarkModeOutlinedIcon from "@mui/icons-material/DarkModeOutlined";
 import LightModeOutlinedIcon from "@mui/icons-material/LightModeOutlined";
 import NextLink from "next/link";
+import { useColorScheme } from "@mui/material/styles";
 import { messages } from "@/constants/messages";
-import { useColorMode } from "@/theme/ColorModeProvider";
 
 export function Nav() {
-  const { mode, toggleColorMode } = useColorMode();
+  const { mode, systemMode, setMode } = useColorScheme();
+  const resolved = mode === "system" ? systemMode : mode;
+  const isDark = resolved === "dark";
 
   return (
-    <AppBar position="sticky" color="default" elevation={0} sx={{ borderBottom: 1, borderColor: "divider" }}>
+    <AppBar
+      position="sticky"
+      color="default"
+      elevation={0}
+      sx={{ borderBottom: 1, borderColor: "divider" }}
+    >
       <Toolbar sx={{ gap: 2, px: { xs: 2, sm: 3 } }}>
         <Typography
           component={NextLink}
@@ -51,17 +58,13 @@ export function Nav() {
             {messages.nav.about}
           </Link>
           <IconButton
-            onClick={toggleColorMode}
+            onClick={() => setMode(isDark ? "light" : "dark")}
             color="inherit"
             aria-label={
-              mode === "light" ? messages.nav.themeDark : messages.nav.themeLight
+              isDark ? messages.nav.themeLight : messages.nav.themeDark
             }
           >
-            {mode === "light" ? (
-              <DarkModeOutlinedIcon />
-            ) : (
-              <LightModeOutlinedIcon />
-            )}
+            {isDark ? <LightModeOutlinedIcon /> : <DarkModeOutlinedIcon />}
           </IconButton>
         </Box>
       </Toolbar>
